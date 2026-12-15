@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WBS ガントチャート（プロトタイプ）</title>
+<meta name="claude:search" content="Gantt-style WBS task planner prototype for a small team. Admins drag and resize bars; other users are read-only. Big task frames hold small tasks that cannot leave the frame. Weekends and holidays can be hidden from the date axis. Push saves a snapshot so past states can be viewed. Similar to a simple project timeline or Gantt chart tool.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f5f6f8;--fg:#1d2330;--mut:#5f6b7d;--line:#dde1e8;--card:#fff;--off:#eceef2;--acc:#2456d6;--bad:#d4271f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171c;--fg:#e4e8ee;--mut:#98a2b3;--line:#2f3540;--card:#1c2027;--off:#242932;--acc:#7ea3ff;--bad:#ff6b63;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171c;--fg:#e4e8ee;--mut:#98a2b3;--line:#2f3540;--card:#1c2027;--off:#242932;--acc:#7ea3ff;--bad:#ff6b63;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;padding:12px;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,"Hiragino Sans","Noto Sans JP","PingFang SC","Segoe UI",sans-serif}
+h1{font-size:17px;margin:0 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 8px}
+.bar label{display:flex;gap:5px;align-items:center;white-space:nowrap}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+input[type=color]{padding:0;width:26px;height:22px}
+input[type=number]{width:56px}#nm,#memo{width:120px}
+#msg{color:var(--bad);min-height:20px;font-weight:600}
+#ban{color:var(--acc);font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mut);margin:4px 0 8px}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+#WR{display:flex;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+#W{overflow:auto;flex:1;min-width:0}
+#LT{position:relative;flex:none;width:240px;border-right:1px solid var(--line);font-size:12px}
+.lh,.lr{position:absolute;left:0;right:0;display:grid;grid-template-columns:1fr 64px 44px;gap:4px;padding:0 6px;box-sizing:border-box;align-items:center;white-space:nowrap}
+.lh{top:0;height:46px;color:var(--mut);border-bottom:1px solid var(--line)}
+.lr span{overflow:hidden;text-overflow:ellipsis}.lr.g2{font-weight:600}.lr.ch span:first-child{padding-left:10px}
+.rl{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+#G{position:relative;background-image:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px 38px)}
+.mh{position:absolute;top:0;height:20px;font-size:11px;padding-left:4px;color:var(--mut);border-bottom:1px solid var(--line);box-sizing:border-box;overflow:hidden;white-space:nowrap}
+.dh{position:absolute;top:20px;height:26px;text-align:center;font-size:11px;line-height:13px;box-sizing:border-box;border-bottom:1px solid var(--line)}
+.dh b{display:block;font-weight:500}.dh.off{color:var(--bad)}
+.off{position:absolute;background:var(--off);top:46px;bottom:0}
+.today{position:absolute;top:46px;bottom:0;width:2px;background:var(--bad);opacity:.5;z-index:1}
+.b{position:absolute;border-radius:5px;color:#1a1a1a;font-size:12px;display:flex;align-items:center;gap:4px;padding:0 8px 0 4px;overflow:hidden;white-space:nowrap;box-sizing:border-box;touch-action:none;z-index:2;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.b em{font-style:normal;opacity:.65;margin-left:auto;font-size:11px;padding-left:6px}
+.ed .b,.ed .gh{cursor:grab}
+.g{position:absolute;border:1.5px dashed var(--mut);border-radius:8px;background:color-mix(in srgb,var(--mut) 9%,transparent);pointer-events:none;box-sizing:border-box}
+.gh{position:absolute;left:8px;right:8px;top:0;height:20px;line-height:20px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;pointer-events:auto;touch-action:none}
+.gh small{font-weight:400;color:var(--mut)}
+.sel{outline:2px solid var(--acc);outline-offset:1px}
+.g.sel{outline-offset:0;border-color:var(--acc)}
+.h{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;pointer-events:auto;touch-action:none}.h.l{left:0}.h.r{right:0}
+.pn{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px}
+details{margin-top:8px;font-size:13px}textarea{width:100%;max-width:460px;height:64px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px;box-sizing:border-box}
+</style></head><body>
+<h1>WBS ガントチャート（プロトタイプ）</h1>
+<div class="bar">
+<label>ログイン<select id="cu"></select></label>
+<label><input type="checkbox" id="hw" checked>土日を隠す</label>
+<label><input type="checkbox" id="hh" checked>祝日を隠す</label>
+<label>表示<select id="vw"></select></label>
+<input id="memo" placeholder="pushのメモ"><button id="push">Push</button>
+</div>
+<div class="bar" id="addbar">
+<input id="nm" placeholder="タスク名"><select id="ty"></select><label>工数<input id="dd" type="number" min="1" value="3">日</label>
+<select id="ow"></select><select id="tg"></select><button id="add">追加</button><button id="del">選択を削除</button>
+</div>
+<div id="ban"></div><div id="msg"></div>
+<div class="lg" id="lg"></div>
+<div id="WR"><div id="LT"></div><div id="W"><div id="G"></div></div></div>
+<div class="pn" id="us"></div>
+<details><summary>祝日ファイル（JSON）</summary><textarea id="hj" spellcheck="false"></textarea><div style="color:var(--mut)">日付は YYYY-MM-DD。例なので自由に書き換えてください。</div></details>
+<script>
+const $=s=>document.querySelector(s),clone=o=>JSON.parse(JSON.stringify(o));
+const D=s=>{const[y,m,d]=s.split("-").map(Number);return Math.floor(Date.UTC(y,m-1,d)/864e5)};
+const I=n=>new Date(n*864e5).toISOString().slice(0,10),wd=n=>(n+4)%7;
+let hol=new Set(["2026-12-29","2026-12-30","2026-12-31","2027-01-01","2027-01-11"]);
+const isW=n=>wd(n)%6!=0&&!hol.has(I(n)),nw=n=>{while(!isW(n))n++;return n},pw=n=>{while(!isW(n))n--;return n};
+const shift=(n,k)=>{const s=k<0?-1:1;k=Math.abs(k);while(k){n+=s;if(isW(n))k--}return n};
+const cnt=(a,b)=>{let c=0;for(let n=a;n<=b;n++)if(isW(n))c++;return c};
+const wdiff=(a,b)=>b>=a?cnt(a,b)-1:1-cnt(b,a);
+const E=t=>shift(t.s,t.d-1),ov=(a,b)=>a.s<=E(b)&&b.s<=E(a),get=(a,id)=>a.find(x=>x.id==id);
+const TY=[["調査","#8ab4f8"],["準備","#f6c177"],["コード","#7fcf9b"],["テスト","#d0aef0"]];
+const users=[{id:"u1",n:"Kang",r:"admin",c:"#e5484d"},{id:"u2",n:"メンバーA",r:"user",c:"#0e9bd8"},{id:"u3",n:"メンバーB",r:"user",c:"#2f9e6b"},{id:"u4",n:"メンバーC",r:"user",c:"#8b5cf6"}];
+const TD=Math.floor(Date.now()/864e5),R0=TD-92,R1=TD+92,LH=26,HD=20,PAD=5,HEAD=46;
+let cur="u1",hideW=true,hideH=true,sel=null,view=-1,dg=null,cols=[],ci={},LAY=null,sid=0,CW=38,fit=true,ctr=false;
+const uc=id=>users.find(u=>u.id==id).c;
+const mk=o=>({id:"i"+(++sid),parent:null,row:0,lane:0,lanes:1,type:null,...o});
+const S=s=>nw(D(s));
+let items=[],snaps=[];
+{const g1=mk({k:"g",name:"認証機能",o:"u1",s:S("2026-12-14"),d:12,row:0,lanes:2});
+const g2=mk({k:"g",name:"帳票出力",o:"u2",s:S("2026-12-16"),d:15,row:1});
+const c=(g,name,type,o,s,d,lane)=>mk({k:"t",name,type,o,s:S(s),d,parent:g.id,lane});
+items=[g1,c(g1,"要件調査",0,"u2","2026-12-14",3,0),c(g1,"環境準備",1,"u3","2026-12-14",2,1),c(g1,"実装",2,"u2","2026-12-17",6,0),c(g1,"結合テスト",3,"u4","2026-12-21",3,1),
+g2,c(g2,"帳票調査",0,"u3","2026-12-16",4,0),c(g2,"帳票実装",2,"u3","2026-12-22",8,0),
+mk({k:"t",name:"障害調査（臨時）",type:0,o:"u3",s:S("2027-01-05"),d:2,row:0}),
+mk({k:"t",name:"問い合わせ対応（臨時）",type:1,o:"u1",s:S("2026-12-15"),d:1,row:2}),
+mk({k:"t",name:"リリース準備",type:1,o:"u1",s:S("2026-12-21"),d:2,row:2})];
+const sn=clone(items).filter(x=>x.name!="リリース準備");sn.find(x=>x.name=="実装").d=4;
+snaps=[{t:"2026-12-10 18:00",m:"初回計画",a:sn}]}
+const A=()=>view<0?items:snaps[view].a;
+const canEdit=()=>view<0&&users.find(u=>u.id==cur).r=="admin";
+const say=m=>$("#msg").textContent=m||"";
+function bad(t,a){
+ if(t.s<R0||E(t)>R1)return"表示期間の外です";
+ if(t.parent==null)return a.some(x=>x.id!=t.id&&x.parent==null&&x.row==t.row&&ov(x,t))?"同じ行のタスクと重なります":"";
+ const g=get(a,t.parent);
+ if(t.s<g.s||E(t)>E(g))return"大タスクの枠から出られません";
+ if(t.lane<0||t.lane>=g.lanes)return"枠の外です";
+ return a.some(x=>x.id!=t.id&&x.parent==t.parent&&x.lane==t.lane&&ov(x,t))?"同じ行のタスクと重なります":""}
+const check=a=>{for(const t of a){const m=bad(t,a);if(m)return m}return""};
+function norm(a){const T=a.filter(x=>x.parent==null),R=[...new Set(T.map(x=>x.row))].sort((p,q)=>p-q);T.forEach(x=>x.row=R.indexOf(x.row));
+ a.filter(x=>x.k=="g").forEach(g=>{const ch=a.filter(c=>c.parent==g.id),Ls=[...new Set(ch.map(c=>c.lane))].sort((p,q)=>p-q);ch.forEach(c=>c.lane=Ls.indexOf(c.lane));g.lanes=Math.max(1,Ls.length)})}
+function layout(a,ex){
+ const top=a.filter(x=>x.parent==null),n=Math.max(-1,...top.map(x=>x.row))+1+(ex&&!ex.g?1:0),rh=Array(n).fill(LH+PAD*2);
+ top.filter(x=>x.k=="g").forEach(g=>rh[g.row]=Math.max(rh[g.row],HD+(g.lanes+(ex&&ex.g==g.id?1:0))*LH+PAD*2));
+ const tp=[];let y=HEAD;rh.forEach(h=>{tp.push(y);y+=h});return{tp,rh,H:y,pos:{}}}
+const rowAt=(L,y)=>{let r=0;L.tp.forEach((t,i)=>{if(t<=y)r=i});return r};
+function render(){
+ const a=A(),ed=canEdit();cols=[];ci={};
+ for(let n=R0;n<=R1;n++){if((hideW&&wd(n)%6==0)||(hideH&&hol.has(I(n))))continue;ci[n]=cols.length;cols.push(n)}
+ if(fit){const n=cols.filter(x=>x>=TD-31&&x<=TD+31).length||1;CW=Math.max(22,Math.min(60,Math.floor(($("#W").clientWidth-2)/n)));fit=false;ctr=true}
+ const L=layout(a,dg&&dg.ex),G=$("#G"),W=cols.length*CW;G.style.width=W+"px";G.style.height=L.H+"px";
+ G.style.backgroundImage=`repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px ${CW}px)`;
+ let h="",mo="",ms=0;
+ cols.forEach((n,i)=>{const k=I(n).slice(0,7);if(k!=mo){if(mo)h+=`<div class="mh" style="left:${ms*CW}px;width:${(i-ms)*CW}px">${mo}</div>`;mo=k;ms=i}
+  h+=`<div class="dh${isW(n)?"":" off"}" style="left:${i*CW}px;width:${CW}px"><b>${+I(n).slice(8)}</b>${"日月火水木金土"[wd(n)]}</div>`;
+  if(!isW(n))h+=`<div class="off" style="left:${i*CW}px;width:${CW}px"></div>`});
+ h+=`<div class="mh" style="left:${ms*CW}px;width:${(cols.length-ms)*CW}px">${mo}</div>`;
+ const td=Math.floor(Date.now()/864e5);if(ci[td]!=null)h+=`<div class="today" style="left:${ci[td]*CW+CW/2-1}px"></div>`;
+ const hs=ed?'<i class="h l" data-m="l"></i><i class="h r" data-m="r"></i>':"",ln={};
+ const X=t=>ci[t.s]*CW,Wd=t=>(ci[E(t)]-ci[t.s]+1)*CW,tip=t=>`${t.name} ${I(t.s)}〜${I(E(t))} 工数${t.d}日`;
+ a.filter(x=>x.k=="g").forEach(g=>{const y=L.tp[g.row]+PAD,H=HD+(g.lanes+(dg&&dg.ex&&dg.ex.g==g.id?1:0))*LH+2;L.pos[g.id]={y};ln["g"+g.id]={y,a:[g],g:1};
+  h+=`<div class="g${sel==g.id?" sel":""}" data-id="${g.id}" style="left:${X(g)}px;top:${y}px;width:${Wd(g)}px;height:${H}px" title="${tip(g)}"><div class="gh" data-id="${g.id}"><span style="color:${uc(g.o)}">●</span> ${g.name} <small>${g.d}日</small></div>${hs}</div>`});
+ a.filter(x=>x.k=="t").forEach(t=>{
+  const y=t.parent==null?L.tp[t.row]+PAD+2:L.pos[t.parent].y+HD+t.lane*LH+2;const kk=t.parent==null?"r"+t.row:t.parent+":"+t.lane;(ln[kk]=ln[kk]||{y,a:[],c:t.parent!=null}).a.push(t);
+  h+=`<div class="b${sel==t.id?" sel":""}" data-id="${t.id}" title="${tip(t)}" style="left:${X(t)}px;top:${y}px;width:${Wd(t)}px;height:${LH-4}px;background:${TY[t.type][1]};border-left:5px solid ${uc(t.o)}"><span>${t.name}</span><em>${t.d}日</em>${hs}</div>`});
+ G.innerHTML=h;G.className=ed?"ed":"";
+ let lt=`<div class="lh"><span>タスク</span><span>担当</span><span>工数</span></div>`;L.tp.forEach(v=>lt+=`<div class="rl" style="top:${v}px"></div>`);
+ Object.values(ln).forEach(l=>{const q=l.a.sort((p,r)=>p.s-r.s),f=k=>q.map(k).join(" / ");lt+=`<div class="lr${l.g?" g2":l.c?" ch":""}" style="top:${l.y}px;height:${l.g?HD:LH-4}px"><span>${f(t=>t.name)}</span><span>${f(t=>users.find(u=>u.id==t.o).n)}</span><span>${f(t=>t.d+"日")}</span></div>`});
+ $("#LT").innerHTML=lt;$("#LT").style.height=L.H+"px";
+ if(ctr){const k=Math.max(0,cols.findIndex(n=>n>=TD));$("#W").scrollLeft=k*CW+CW/2-$("#W").clientWidth/2;ctr=false}
+ $("#ban").textContent=view<0?"":`過去のスナップショットを表示中（読み取り専用）：${snaps[view].t} ${snaps[view].m}`;
+ $("#addbar").style.opacity=ed?1:.5;["push","add","del"].forEach(i=>$("#"+i).disabled=!ed)}
+function ctl(){
+ $("#cu").innerHTML=users.map(u=>`<option value="${u.id}"${u.id==cur?" selected":""}>${u.n}（${u.r=="admin"?"管理者":"一般"}）</option>`).join("");
+ $("#ow").innerHTML=users.map(u=>`<option value="${u.id}">${u.n}</option>`).join("");
+ $("#ty").innerHTML=TY.map((t,i)=>`<option value="${i}">${t[0]}</option>`).join("");
+ $("#lg").innerHTML=TY.map(t=>`<span><i style="background:${t[1]}"></i>${t[0]}</span>`).join("")+"<span>左の太線＝担当者の色</span>";
+ $("#us").innerHTML=users.map(u=>`<label>${u.n}の色<input type="color" data-u="${u.id}" value="${u.c}"${u.r=="admin"||u.id==cur?"":" disabled"}></label>`.replace(u.r=="admin"||u.id==cur?"@@":"@@","")).join("");
+ const me=users.find(u=>u.id==cur);document.querySelectorAll("#us input").forEach(i=>i.disabled=!(me.r=="admin"||i.dataset.u==cur));
+ sel2()}
+function sel2(){
+ $("#vw").innerHTML=`<option value="-1">最新（編集中）</option>`+snaps.map((s,i)=>`<option value="${i}"${i==view?" selected":""}>${s.t} ${s.m}</option>`).join("");$("#vw").value=view;
+ const gs=items.filter(x=>x.k=="g");const v=$("#tg").value;
+ $("#tg").innerHTML=`<option value="t">臨時タスク</option><option value="g">新規の大タスク</option>`+gs.map(g=>`<option value="${g.id}">「${g.name}」の小タスク</option>`).join("");$("#tg").value=gs.some(g=>g.id==v)||v=="g"?v:"t"}
+function placeTop(a,t){for(let r=0;r<30;r++)for(let s=nw(R0);s<=R1;s=nw(s+1)){t.row=r;t.s=s;if(!bad(t,a))return true}return false}
+function placeChild(a,t){const g=get(a,t.parent);for(let l=0;l<=g.lanes;l++){const n=g.lanes;if(l==n)g.lanes++;t.lane=l;for(let s=g.s;s<=E(g);s=nw(s+1)){t.s=s;if(!bad(t,a))return true}if(l==n)g.lanes=n}return false}
+$("#add").onclick=()=>{
+ if(!canEdit())return;const tg=$("#tg").value,a=clone(items);
+ const t=mk({k:tg=="g"?"g":"t",name:$("#nm").value.trim()||"新しいタスク",type:tg=="g"?null:+$("#ty").value,o:$("#ow").value,d:Math.max(1,+$("#dd").value||1),parent:tg=="g"||tg=="t"?null:tg});
+ if(!(t.parent==null?placeTop(a,t):placeChild(a,t))){say("空きがありません（大タスクの枠内に収まる空きを確保できません）");return}
+ a.push(t);norm(a);items=a;sel=t.id;say("");sel2();render()};
+$("#del").onclick=()=>{if(!canEdit()||!sel)return;items=items.filter(x=>x.id!=sel&&x.parent!=sel);norm(items);sel=null;sel2();render()};
+$("#push").onclick=()=>{if(!canEdit())return;const d=new Date(),p=n=>String(n).padStart(2,"0");
+ snaps.push({t:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`,m:$("#memo").value||"（メモなし）",a:clone(items)});$("#memo").value="";sel2();say("");};
+$("#cu").onchange=e=>{cur=e.target.value;ctl();render()};
+$("#vw").onchange=e=>{view=+e.target.value;render()};
+$("#hw").onchange=e=>{hideW=e.target.checked;fit=true;render()};$("#hh").onchange=e=>{hideH=e.target.checked;fit=true;render()};
+$("#us").oninput=e=>{users.find(u=>u.id==e.target.dataset.u).c=e.target.value;render()};
+$("#hj").value=JSON.stringify([...hol],null,1);
+$("#hj").oninput=e=>{try{const v=JSON.parse(e.target.value);if(!Array.isArray(v))throw 0;hol=new Set(v);say("");render()}catch(_){say("祝日JSONの形式が正しくありません")}};
+function apply(a,d,e){
+ const t=get(a,d.id),b=get(d.base,d.id),r=$("#G").getBoundingClientRect(),y=e.clientY-r.top;
+ const xi=x=>Math.max(0,Math.min(cols.length-1,Math.floor((x-r.left)/CW)));
+ if(d.mode=="m"){
+  const i=Math.max(0,Math.min(cols.length-1,ci[b.s]+Math.round((e.clientX-d.x0)/CW))),ns=nw(cols[i]);t.s=ns;
+  if(t.k=="g"){const k=wdiff(b.s,ns);a.filter(c=>c.parent==t.id).forEach(c=>c.s=shift(get(d.base,c.id).s,k))}
+  if(t.parent==null)t.row=rowAt(d.L,y);else{const g=get(a,t.parent),l=Math.max(0,Math.min(g.lanes,Math.floor((y-d.L.tp[get(d.base,t.parent).row]-PAD-HD)/LH)));t.lane=l;g.lanes=Math.max(g.lanes,l+1)}
+ }else if(d.mode=="r"){const en=pw(cols[xi(e.clientX)]);t.d=Math.max(1,en>=t.s?cnt(t.s,en):1)}
+ else{const en=E(b);let ns=nw(cols[xi(e.clientX)]);if(ns>en)ns=en;t.s=ns;t.d=cnt(ns,en)}}
+$("#G").addEventListener("pointerdown",e=>{
+ const el=e.target.closest("[data-id]");if(!el)return;sel=el.dataset.id;
+ if(canEdit()){const md=e.target.dataset.m||"m",p0=get(items,sel);dg={id:sel,mode:md,x0:e.clientX,base:clone(items),ex:md=="m"?{g:p0.parent}:null};dg.L=layout(items,dg.ex);e.preventDefault()}render()});
+document.addEventListener("pointermove",e=>{if(!dg)return;const c=clone(dg.base);apply(c,dg,e);norm(c);const m=check(c);if(m){say(m);return}say("");items=c;render()});
+document.addEventListener("pointerup",()=>{if(dg){dg=null;render()}});
+ctl();render();
+</script></body></html>
